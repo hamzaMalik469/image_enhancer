@@ -1,0 +1,196 @@
+<!-- templates/index.html -->
+{% extends "base.html" %}
+
+{% block title %}Image Enhancer - Home{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <h1>Enhance Your Images</h1>
+        <p class="hero-subtitle">Transform your photos with powerful traditional image processing techniques. No AI required.</p>
+        
+        <!-- Upload Zone -->
+        <div class="upload-zone" id="uploadZone">
+            <div class="upload-content">
+                <div class="upload-icon">📁</div>
+                <h3>Drop your image here or click to browse</h3>
+                <p>Supported formats: JPG, PNG, BMP | Maximum size: 20MB</p>
+                <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.bmp" hidden>
+                <button class="btn btn-primary btn-lg" id="browseBtn">Browse Files</button>
+            </div>
+            <div class="upload-progress" id="uploadProgress" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p id="uploadStatus">Uploading...</p>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+            <a href="{{ url_for('editor') }}" class="action-card">
+                <span class="action-icon">✨</span>
+                <h3>Quick Enhance</h3>
+                <p>Upload and enhance in seconds</p>
+            </a>
+            <a href="{{ url_for('batch') }}" class="action-card">
+                <span class="action-icon">📂</span>
+                <h3>Batch Processing</h3>
+                <p>Process multiple images at once</p>
+            </a>
+            {% if current_user %}
+            <a href="{{ url_for('history') }}" class="action-card">
+                <span class="action-icon">📋</span>
+                <h3>My History</h3>
+                <p>View past enhancements</p>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="features">
+    <div class="container">
+        <h2>Enhancement Features</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">☀️</span>
+                <h3>Brightness</h3>
+                <p>Adjust image brightness to fix dark or overexposed photos</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔲</span>
+                <h3>Contrast</h3>
+                <p>Enhance contrast for clearer, more vivid images</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔍</span>
+                <h3>Sharpness</h3>
+                <p>Sharpen blurry images for crystal-clear detail</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔇</span>
+                <h3>Noise Reduction</h3>
+                <p>Remove graininess from low-light photos</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🎨</span>
+                <h3>Color Balance</h3>
+                <p>Fine-tune color saturation and vibrancy</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">⚡</span>
+                <h3>Auto Enhance</h3>
+                <p>One-click automatic image improvement</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Upload Zone Logic
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const browseBtn = document.getElementById('browseBtn');
+    const uploadProgress = document.getElementById('uploadProgress');
+    const progressFill = document.getElementById('progressFill');
+    const uploadStatus = document.getElementById('uploadStatus');
+
+    browseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            uploadFile(files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            uploadFile(fileInput.files[0]);
+        }
+    });
+
+    async function uploadFile(file) {
+        // Validate client-side
+        const maxSize = 20 * 1024 * 1024;
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/bmp'];
+
+        if (!allowedTypes.includes(file.type)) {
+            showNotification('Invalid file format. Use JPG, PNG, or BMP.', 'error');
+            return;
+        }
+
+        if (file.size > maxSize) {
+            showNotification('File too large. Maximum size is 20MB.', 'error');
+            return;
+        }
+
+        // Show progress
+        uploadProgress.style.display = 'block';
+        progressFill.style.width = '0%';
+        uploadStatus.textContent = 'Uploading...';
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+            const xhr = new XMLHttpRequest();
+            
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    const percent = (e.loaded / e.total) * 100;
+                    progressFill.style.width = percent + '%';
+                    uploadStatus.textContent = `Uploading... ${Math.round(percent)}%`;
+                }
+            });
+
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const response = JSON.parse(xhr.responseText);
+                    uploadStatus.textContent = 'Upload complete! Redirecting...';
+                    progressFill.style.width = '100%';
+                    
+                    setTimeout(() => {
+                        window.location.href = `/editor?file_id=${response.file_id}`;
+                    }, 500);
+                } else {
+                    const error = JSON.parse(xhr.responseText);
+                    uploadStatus.textContent = `Error: ${error.error}`;
+                    progressFill.classList.add('error');
+                }
+            };
+
+            xhr.onerror = function() {
+                uploadStatus.textContent = 'Upload failed. Please try again.';
+                progressFill.classList.add('error');
+            };
+
+            xhr.open('POST', '/api/upload');
+            xhr.send(formData);
+
+        } catch (error) {
+            uploadStatus.textContent = 'Upload failed: ' + error.message;
+        }
+    }
+</script>
+{% endblock %}

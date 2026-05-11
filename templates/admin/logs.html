@@ -1,0 +1,73 @@
+<!-- templates/admin/logs.html -->
+{% extends "base.html" %}
+
+{% block title %}System Logs{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h2>System Logs</h2>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline">← Dashboard</a>
+    </div>
+
+    <!-- Filters -->
+    <form class="filter-bar" method="GET">
+        <select name="level">
+            <option value="">All Levels</option>
+            <option value="INFO" {% if current_level == 'INFO' %}selected{% endif %}>INFO</option>
+            <option value="WARNING" {% if current_level == 'WARNING' %}selected{% endif %}>WARNING</option>
+            <option value="ERROR" {% if current_level == 'ERROR' %}selected{% endif %}>ERROR</option>
+        </select>
+        <select name="module">
+            <option value="">All Modules</option>
+            <option value="upload" {% if current_module == 'upload' %}selected{% endif %}>Upload</option>
+            <option value="enhance" {% if current_module == 'enhance' %}selected{% endif %}>Enhance</option>
+            <option value="download" {% if current_module == 'download' %}selected{% endif %}>Download</option>
+            <option value="auth" {% if current_module == 'auth' %}selected{% endif %}>Auth</option>
+            <option value="admin" {% if current_module == 'admin' %}selected{% endif %}>Admin</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('admin_logs') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+
+    <!-- Logs Table -->
+    <div class="history-table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Level</th>
+                    <th>Module</th>
+                    <th>Message</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="log-{{ log.log_level|lower }}">
+                    <td>{{ log.timestamp }}</td>
+                    <td><span class="badge badge-{{ log.log_level|lower }}">{{ log.log_level }}</span></td>
+                    <td>{{ log.module }}</td>
+                    <td>{{ log.message }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+            <a href="?page={{ page - 1 }}&level={{ current_level or '' }}&module={{ current_module or '' }}" class="btn btn-sm btn-outline">← Previous</a>
+        {% endif %}
+        {% for p in range(1, total_pages + 1) %}
+            <a href="?page={{ p }}&level={{ current_level or '' }}&module={{ current_module or '' }}" 
+               class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
+        {% endfor %}
+        {% if page < total_pages %}
+            <a href="?page={{ page + 1 }}&level={{ current_level or '' }}&module={{ current_module or '' }}" class="btn btn-sm btn-outline">Next →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

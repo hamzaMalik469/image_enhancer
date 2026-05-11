@@ -1,0 +1,276 @@
+<!-- templates/batch.html -->
+{% extends "base.html" %}
+
+{% block title %}Image Enhancer - Batch Processing{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2>Batch Processing</h2>
+    <p>Process multiple images with the same enhancement settings</p>
+
+    <!-- Batch Upload -->
+    <div class="batch-upload" id="batchUploadZone">
+        <div class="upload-icon">📂</div>
+        <h3>Select Multiple Images</h3>
+        <p>Drag and drop or click to browse</p>
+        <input type="file" id="batchFileInput" accept=".jpg,.jpeg,.png,.bmp" multiple hidden>
+        <button class="btn btn-primary" onclick="document.getElementById('batchFileInput').click()">
+            Select Files
+        </button>
+    </div>
+
+    <!-- Selected Images Grid -->
+    <div class="batch-images" id="batchImages" style="display: none;">
+        <div class="batch-header">
+            <h3>Selected Images (<span id="imageCount">0</span>)</h3>
+            <button class="btn btn-sm btn-secondary" onclick="clearBatch()">Clear All</button>
+        </div>
+        <div class="image-grid" id="imageGrid"></div>
+    </div>
+
+    <!-- Enhancement Settings -->
+    <div class="batch-settings" id="batchSettings" style="display: none;">
+        <h3>Enhancement Settings</h3>
+        
+        <div class="settings-mode">
+            <label>
+                <input type="radio" name="enhanceMode" value="auto" checked onchange="toggleBatchMode()">
+                Auto Enhance (Recommended)
+            </label>
+            <label>
+                <input type="radio" name="enhanceMode" value="custom" onchange="toggleBatchMode()">
+                Custom Settings
+            </label>
+        </div>
+
+        <div id="batchCustomControls" style="display: none;">
+            <div class="control-group">
+                <label>Brightness <span id="bBrightnessVal">1.0</span></label>
+                <input type="range" id="bBrightness" min="0" max="3" step="0.1" value="1.0" class="slider"
+                       oninput="document.getElementById('bBrightnessVal').textContent=this.value">
+            </div>
+            <div class="control-group">
+                <label>Contrast <span id="bContrastVal">1.0</span></label>
+                <input type="range" id="bContrast" min="0" max="3" step="0.1" value="1.0" class="slider"
+                       oninput="document.getElementById('bContrastVal').textContent=this.value">
+            </div>
+            <div class="control-group">
+                <label>Sharpness <span id="bSharpnessVal">1.0</span></label>
+                <input type="range" id="bSharpness" min="0" max="5" step="0.1" value="1.0" class="slider"
+                       oninput="document.getElementById('bSharpnessVal').textContent=this.value">
+            </div>
+        </div>
+
+        <button class="btn btn-success btn-lg" id="processAllBtn" onclick="processAll()">
+            ⚡ Process All Images
+        </button>
+
+        <!-- Progress -->
+        <div class="batch-progress" id="batchProgress" style="display: none;">
+            <div class="progress-bar">
+                <div class="progress-fill" id="batchProgressFill"></div>
+            </div>
+            <p id="batchProgressText">Processing: 0/0</p>
+        </div>
+
+        <!-- Download All -->
+        <div id="batchDownload" style="display: none;">
+            <h3>✅ Processing Complete!</h3>
+            <div id="downloadLinks"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let batchFiles = [];
+    let batchFileIds = [];
+
+    const batchUploadZone = document.getElementById('batchUploadZone');
+    const batchFileInput = document.getElementById('batchFileInput');
+
+    batchUploadZone.addEventListener('click', () => batchFileInput.click());
+    
+    batchUploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        batchUploadZone.classList.add('dragover');
+    });
+
+    batchUploadZone.addEventListener('dragleave', () => batchUploadZone.classList.remove('dragover'));
+
+    batchUploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        batchUploadZone.classList.remove('dragover');
+        addFiles(Array.from(e.dataTransfer.files));
+    });
+
+    batchFileInput.addEventListener('change', () => {
+        addFiles(Array.from(batchFileInput.files));
+    });
+
+    function addFiles(files) {
+        const validFiles = files.filter(f => {
+            const ext = f.name.split('.').pop().toLowerCase();
+            return ['jpg', 'jpeg', 'png', 'bmp'].includes(ext) && f.size <= 20 * 1024 * 1024;
+        });
+
+        batchFiles = [...batchFiles, ...validFiles];
+        updateImageGrid();
+        
+        if (batchFiles.length > 0) {
+            document.getElementById('batchImages').style.display = 'block';
+            document.getElementById('batchSettings').style.display = 'block';
+        }
+    }
+
+    function updateImageGrid() {
+        const grid = document.getElementById('imageGrid');
+        grid.innerHTML = '';
+        document.getElementById('imageCount').textContent = batchFiles.length;
+
+        batchFiles.forEach((file, index) => {
+            const div = document.createElement('div');
+            div.className = 'image-grid-item';
+            
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            
+            const info = document.createElement('p');
+            info.textContent = file.name;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.textContent = '×';
+            removeBtn.onclick = () => removeFile(index);
+            
+            div.appendChild(img);
+            div.appendChild(info);
+            div.appendChild(removeBtn);
+            grid.appendChild(div);
+        });
+    }
+
+    function removeFile(index) {
+        batchFiles.splice(index, 1);
+        updateImageGrid();
+        
+        if (batchFiles.length === 0) {
+            document.getElementById('batchImages').style.display = 'none';
+            document.getElementById('batchSettings').style.display = 'none';
+        }
+    }
+
+    function clearBatch() {
+        batchFiles = [];
+        batchFileIds = [];
+        updateImageGrid();
+        document.getElementById('batchImages').style.display = 'none';
+        document.getElementById('batchSettings').style.display = 'none';
+        document.getElementById('batchDownload').style.display = 'none';
+    }
+
+    function toggleBatchMode() {
+        const mode = document.querySelector('input[name="enhanceMode"]:checked').value;
+        document.getElementById('batchCustomControls').style.display = 
+            mode === 'custom' ? 'block' : 'none';
+    }
+
+    function getBatchParams() {
+        const mode = document.querySelector('input[name="enhanceMode"]:checked').value;
+        
+        if (mode === 'auto') {
+            return { auto_enhance: true };
+        }
+
+        return {
+            brightness: parseFloat(document.getElementById('bBrightness').value),
+            contrast: parseFloat(document.getElementById('bContrast').value),
+            sharpness: parseFloat(document.getElementById('bSharpness').value),
+            denoise_strength: 0,
+            color_saturation: 1.0,
+            auto_enhance: false
+        };
+    }
+
+    async function processAll() {
+        if (batchFiles.length === 0) return;
+
+        const btn = document.getElementById('processAllBtn');
+        btn.disabled = true;
+        
+        const progress = document.getElementById('batchProgress');
+        progress.style.display = 'block';
+
+        // Step 1: Upload all files
+        batchFileIds = [];
+        for (let i = 0; i < batchFiles.length; i++) {
+            updateProgress(i, batchFiles.length, 'Uploading');
+            
+            const formData = new FormData();
+            formData.append('image', batchFiles[i]);
+            
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (data.success) {
+                    batchFileIds.push(data.file_id);
+                }
+            } catch (e) {
+                console.error('Upload failed:', batchFiles[i].name);
+            }
+        }
+
+        // Step 2: Process all
+        updateProgress(0, batchFileIds.length, 'Processing');
+        
+        try {
+            const response = await fetch('/api/batch/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file_ids: batchFileIds,
+                    params: getBatchParams()
+                })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                updateProgress(data.processed, data.total, 'Complete');
+                showDownloadLinks();
+            }
+        } catch (error) {
+            showNotification('Batch processing failed', 'error');
+        }
+
+        btn.disabled = false;
+    }
+
+    function updateProgress(current, total, label) {
+        const percent = total > 0 ? (current / total) * 100 : 0;
+        document.getElementById('batchProgressFill').style.width = percent + '%';
+        document.getElementById('batchProgressText').textContent = 
+            `${label}: ${current}/${total}`;
+    }
+
+    function showDownloadLinks() {
+        const container = document.getElementById('downloadLinks');
+        container.innerHTML = '';
+        
+        batchFileIds.forEach((fileId, index) => {
+            const link = document.createElement('a');
+            link.href = `/api/download/${fileId}`;
+            link.className = 'btn btn-primary btn-sm';
+            link.textContent = `📥 Download Image ${index + 1}`;
+            link.style.margin = '5px';
+            container.appendChild(link);
+        });
+
+        document.getElementById('batchDownload').style.display = 'block';
+    }
+</script>
+{% endblock %}

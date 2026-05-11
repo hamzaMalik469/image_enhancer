@@ -1,0 +1,95 @@
+<!-- templates/history.html -->
+{% extends "base.html" %}
+
+{% block title %}Image Enhancer - History{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2>Processing History</h2>
+
+    {% if history %}
+    <div class="history-table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Image</th>
+                    <th>Enhancement</th>
+                    <th>Time</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history %}
+                <tr>
+                    <td>{{ item.processed_at }}</td>
+                    <td>{{ item.filename }}</td>
+                    <td>
+                        {% if item.params.get('auto_enhance') %}
+                        Auto Enhanced
+                        {% else %}
+                        Custom
+                        {% endif %}
+                    </td>
+                    <td>{{ item.processing_time_ms }}ms</td>
+                    <td class="action-cell">
+                        <a href="/api/download/{{ item.uuid }}" class="btn btn-sm btn-primary" title="Download">📥</a>
+                        <a href="/editor?file_id={{ item.uuid }}" class="btn btn-sm btn-secondary"
+                            title="Re-edit">🔄</a>
+                        <!-- Clean HTML — no Jinja inside onclick -->
+                        <button class="btn btn-sm btn-danger" title="Delete" data-id="{{ item.history_id }}"
+                            onclick="deleteHistory(this.dataset.id)">
+                            🗑️
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="?page={{ page - 1 }}" class="btn btn-sm btn-outline">← Previous</a>
+        {% endif %}
+
+        {% for p in range(1, total_pages + 1) %}
+        <a href="?page={{ p }}" class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p
+            }}</a>
+        {% endfor %}
+
+        {% if page < total_pages %} <a href="?page={{ page + 1 }}" class="btn btn-sm btn-outline">Next →</a>
+            {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="empty-state">
+        <p>📋 No processing history yet.</p>
+        <a href="{{ url_for('editor') }}" class="btn btn-primary">Start Enhancing</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    async function deleteHistory(historyId) {
+        if (!confirm('Delete this history entry?')) return;
+
+        try {
+            const response = await fetch(`/api/history/delete/${historyId}`, {
+                method: 'DELETE'
+            });
+            const data = await response.json();
+            if (data.success) {
+                location.reload();
+            }
+        } catch (error) {
+            showNotification('Delete failed', 'error');
+        }
+    }
+</script>
+{% endblock %}

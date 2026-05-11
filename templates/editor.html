@@ -1,0 +1,498 @@
+<!-- templates/editor.html -->
+{% extends "base.html" %}
+
+{% block title %}Image Enhancer - Editor{% endblock %}
+
+{% block content %}
+<div class="editor-container">
+    <!-- Upload section (shown when no file) -->
+    <div id="editorUpload" class="{% if file_id %}hidden{% endif %}">
+        <div class="editor-upload-zone" id="editorUploadZone">
+            <div class="upload-icon">📁</div>
+            <h3>Upload an image to start editing</h3>
+            <p>Supported: JPG, PNG, BMP | Max: 20MB</p>
+            <input type="file" id="editorFileInput" accept=".jpg,.jpeg,.png,.bmp" hidden>
+            <button class="btn btn-primary" onclick="document.getElementById('editorFileInput').click()">
+                Choose File
+            </button>
+        </div>
+    </div>
+
+    <!-- Editor section (shown when file is loaded) -->
+    <div id="editorMain" class="{% if not file_id %}hidden{% endif %}">
+        <!-- Preview Area -->
+        <div class="preview-area">
+            <div class="preview-panel">
+                <h3>Original</h3>
+                <div class="image-container" id="originalContainer">
+                    <img id="originalImage" src="" alt="Original">
+                    <div class="image-placeholder" id="originalPlaceholder">
+                        <p>Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="preview-panel">
+                <h3>Enhanced</h3>
+                <div class="image-container" id="enhancedContainer">
+                    <img id="enhancedImage" src="" alt="Enhanced">
+                    <div class="image-placeholder" id="enhancedPlaceholder">
+                        <p>Adjust settings below</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Info -->
+        <div class="file-info" id="fileInfo">
+            <span id="fileName"></span>
+            <span id="fileSize"></span>
+            <span id="processingTime"></span>
+        </div>
+
+        <!-- Controls Area -->
+        <div class="controls-area">
+            <div class="controls-header">
+                <h3>Enhancement Controls</h3>
+                <label class="auto-enhance-toggle">
+                    <input type="checkbox" id="autoEnhance">
+                    <span>Auto Enhance</span>
+                </label>
+            </div>
+
+            <div class="controls-grid" id="manualControls">
+                <!-- Brightness -->
+                <div class="control-group">
+                    <label>
+                        <span class="control-icon">☀️</span>
+                        Brightness
+                        <span class="control-value" id="brightnessValue">1.0</span>
+                    </label>
+                    <input type="range" id="brightness" min="0" max="3" step="0.1" value="1.0" class="slider"
+                        data-param="brightness">
+                    <div class="control-range">
+                        <span>0.0</span><span>3.0</span>
+                    </div>
+                </div>
+
+                <!-- Contrast -->
+                <div class="control-group">
+                    <label>
+                        <span class="control-icon">🔲</span>
+                        Contrast
+                        <span class="control-value" id="contrastValue">1.0</span>
+                    </label>
+                    <input type="range" id="contrast" min="0" max="3" step="0.1" value="1.0" class="slider"
+                        data-param="contrast">
+                    <div class="control-range">
+                        <span>0.0</span><span>3.0</span>
+                    </div>
+                </div>
+
+                <!-- Sharpness -->
+                <div class="control-group">
+                    <label>
+                        <span class="control-icon">🔍</span>
+                        Sharpness
+                        <span class="control-value" id="sharpnessValue">1.0</span>
+                    </label>
+                    <input type="range" id="sharpness" min="0" max="5" step="0.1" value="1.0" class="slider"
+                        data-param="sharpness">
+                    <div class="control-range">
+                        <span>0.0</span><span>5.0</span>
+                    </div>
+                </div>
+
+                <!-- Denoise -->
+                <div class="control-group">
+                    <label>
+                        <span class="control-icon">🔇</span>
+                        Noise Reduction
+                        <span class="control-value" id="denoise_strengthValue">0</span>
+                    </label>
+                    <input type="range" id="denoise_strength" min="0" max="30" step="1" value="0" class="slider"
+                        data-param="denoise_strength">
+                    <div class="control-range">
+                        <span>0</span><span>30</span>
+                    </div>
+                </div>
+
+                <!-- Color Saturation -->
+                <div class="control-group">
+                    <label>
+                        <span class="control-icon">🎨</span>
+                        Color Saturation
+                        <span class="control-value" id="color_saturationValue">1.0</span>
+                    </label>
+                    <input type="range" id="color_saturation" min="0" max="2" step="0.1" value="1.0" class="slider"
+                        data-param="color_saturation">
+                    <div class="control-range">
+                        <span>0.0</span><span>2.0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Presets -->
+            {% if presets %}
+            <div class="presets-section">
+                <h4>Saved Presets</h4>
+                <div class="presets-list">
+                    {% for preset in presets %}
+                    <!-- In your HTML template -->
+                    <button class="preset-btn" data-params='{{ preset.params | tojson }}'>
+                        {{ preset.name }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button class="btn btn-secondary" id="resetBtn" onclick="resetControls()">
+                    🔄 Reset
+                </button>
+                <button class="btn btn-primary" id="previewBtn" onclick="generatePreview()">
+                    👁️ Preview
+                </button>
+                <button class="btn btn-success" id="enhanceBtn" onclick="applyEnhancement()">
+                    ⚡ Apply & Download
+                </button>
+                {% if current_user %}
+                <button class="btn btn-outline" id="savePresetBtn" onclick="savePreset()">
+                    💾 Save Preset
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay" style="display: none;">
+    <div class="loading-spinner"></div>
+    <p id="loadingText">Processing...</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentFileId = '{{ file_id or "" }}';
+    let debounceTimer = null;
+
+    // Initialize if file_id exists
+    if (currentFileId) {
+        loadImage(currentFileId);
+    }
+
+    // Editor upload
+    const editorFileInput = document.getElementById('editorFileInput');
+    const editorUploadZone = document.getElementById('editorUploadZone');
+
+    editorUploadZone.addEventListener('click', () => editorFileInput.click());
+
+    editorUploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        editorUploadZone.classList.add('dragover');
+    });
+
+    editorUploadZone.addEventListener('dragleave', () => {
+        editorUploadZone.classList.remove('dragover');
+    });
+
+    editorUploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        editorUploadZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) {
+            uploadAndEdit(e.dataTransfer.files[0]);
+        }
+    });
+
+    editorFileInput.addEventListener('change', () => {
+        if (editorFileInput.files.length > 0) {
+            uploadAndEdit(editorFileInput.files[0]);
+        }
+    });
+
+    // Slider event listeners
+    document.querySelectorAll('.slider').forEach(slider => {
+        slider.addEventListener('input', function () {
+            const param = this.dataset.param;
+            const valueDisplay = document.getElementById(param + 'Value');
+            valueDisplay.textContent = this.value;
+        });
+
+        slider.addEventListener('change', function () {
+            // Debounced preview
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                if (currentFileId) {
+                    generatePreview();
+                }
+            }, 500);
+        });
+    });
+
+    // Auto enhance toggle
+    document.getElementById('autoEnhance').addEventListener('change', function () {
+        const controls = document.getElementById('manualControls');
+        controls.style.opacity = this.checked ? '0.5' : '1';
+        controls.style.pointerEvents = this.checked ? 'none' : 'auto';
+
+        if (currentFileId) {
+            generatePreview();
+        }
+    });
+
+    async function uploadAndEdit(file) {
+        const maxSize = 20 * 1024 * 1024;
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/bmp'];
+
+        if (!allowedTypes.includes(file.type)) {
+            showNotification('Invalid file format.', 'error');
+            return;
+        }
+
+        if (file.size > maxSize) {
+            showNotification('File too large.', 'error');
+            return;
+        }
+
+        showLoading('Uploading image...');
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                currentFileId = data.file_id;
+                document.getElementById('editorUpload').classList.add('hidden');
+                document.getElementById('editorMain').classList.remove('hidden');
+
+                document.getElementById('fileName').textContent = data.filename;
+                document.getElementById('fileSize').textContent = formatFileSize(data.file_size);
+
+                if (data.original_preview) {
+                    document.getElementById('originalImage').src = data.original_preview;
+                    document.getElementById('originalPlaceholder').style.display = 'none';
+                    document.getElementById('enhancedImage').src = data.original_preview;
+                    document.getElementById('enhancedPlaceholder').style.display = 'none';
+                }
+            } else {
+                showNotification(data.error, 'error');
+            }
+        } catch (error) {
+            showNotification('Upload failed: ' + error.message, 'error');
+        }
+
+        hideLoading();
+    }
+
+    async function loadImage(fileId) {
+        showLoading('Loading image...');
+
+        try {
+            const response = await fetch('/api/preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file_id: fileId,
+                    params: getParams()
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                document.getElementById('originalImage').src = data.original_preview;
+                document.getElementById('originalPlaceholder').style.display = 'none';
+                document.getElementById('enhancedImage').src = data.enhanced_preview;
+                document.getElementById('enhancedPlaceholder').style.display = 'none';
+            }
+        } catch (error) {
+            showNotification('Failed to load image', 'error');
+        }
+
+        hideLoading();
+    }
+
+    function getParams() {
+        const autoEnhance = document.getElementById('autoEnhance').checked;
+
+        return {
+            brightness: parseFloat(document.getElementById('brightness').value),
+            contrast: parseFloat(document.getElementById('contrast').value),
+            sharpness: parseFloat(document.getElementById('sharpness').value),
+            denoise_strength: parseInt(document.getElementById('denoise_strength').value),
+            color_saturation: parseFloat(document.getElementById('color_saturation').value),
+            auto_enhance: autoEnhance
+        };
+    }
+
+    async function generatePreview() {
+        if (!currentFileId) return;
+
+        const previewBtn = document.getElementById('previewBtn');
+        previewBtn.disabled = true;
+        previewBtn.textContent = '⏳ Loading...';
+
+        try {
+            const response = await fetch('/api/preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file_id: currentFileId,
+                    params: getParams()
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                document.getElementById('enhancedImage').src = data.enhanced_preview;
+                document.getElementById('enhancedPlaceholder').style.display = 'none';
+            } else {
+                showNotification(data.error, 'error');
+            }
+        } catch (error) {
+            showNotification('Preview failed', 'error');
+        }
+
+        previewBtn.disabled = false;
+        previewBtn.textContent = '👁️ Preview';
+    }
+
+    async function applyEnhancement() {
+        if (!currentFileId) return;
+
+        showLoading('Applying enhancements...');
+
+        try {
+            const response = await fetch('/api/enhance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file_id: currentFileId,
+                    params: getParams()
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                document.getElementById('enhancedImage').src = data.enhanced_preview;
+                document.getElementById('processingTime').textContent =
+                    `Processed in ${data.processing_time_ms}ms`;
+
+                // Trigger download
+                showNotification('Enhancement complete! Starting download...', 'success');
+                setTimeout(() => {
+                    window.location.href = `/api/download/${currentFileId}`;
+                }, 1000);
+            } else {
+                showNotification(data.error, 'error');
+            }
+        } catch (error) {
+            showNotification('Enhancement failed', 'error');
+        }
+
+        hideLoading();
+    }
+
+    function resetControls() {
+        document.getElementById('brightness').value = 1.0;
+        document.getElementById('contrast').value = 1.0;
+        document.getElementById('sharpness').value = 1.0;
+        document.getElementById('denoise_strength').value = 0;
+        document.getElementById('color_saturation').value = 1.0;
+        document.getElementById('autoEnhance').checked = false;
+
+        // Update displays
+        document.getElementById('brightnessValue').textContent = '1.0';
+        document.getElementById('contrastValue').textContent = '1.0';
+        document.getElementById('sharpnessValue').textContent = '1.0';
+        document.getElementById('denoise_strengthValue').textContent = '0';
+        document.getElementById('color_saturationValue').textContent = '1.0';
+
+        document.getElementById('manualControls').style.opacity = '1';
+        document.getElementById('manualControls').style.pointerEvents = 'auto';
+
+        if (currentFileId) {
+            generatePreview();
+        }
+    }
+
+    function loadPreset(params) {
+        if (params.brightness !== undefined) {
+            document.getElementById('brightness').value = params.brightness;
+            document.getElementById('brightnessValue').textContent = params.brightness;
+        }
+        if (params.contrast !== undefined) {
+            document.getElementById('contrast').value = params.contrast;
+            document.getElementById('contrastValue').textContent = params.contrast;
+        }
+        if (params.sharpness !== undefined) {
+            document.getElementById('sharpness').value = params.sharpness;
+            document.getElementById('sharpnessValue').textContent = params.sharpness;
+        }
+        if (params.denoise_strength !== undefined) {
+            document.getElementById('denoise_strength').value = params.denoise_strength;
+            document.getElementById('denoise_strengthValue').textContent = params.denoise_strength;
+        }
+        if (params.color_saturation !== undefined) {
+            document.getElementById('color_saturation').value = params.color_saturation;
+            document.getElementById('color_saturationValue').textContent = params.color_saturation;
+        }
+
+        generatePreview();
+        showNotification('Preset loaded!', 'success');
+    }
+
+    async function savePreset() {
+        const name = prompt('Enter preset name:');
+        if (!name) return;
+
+        try {
+            const response = await fetch('/api/preset/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: name,
+                    params: getParams()
+                })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                showNotification('Preset saved!', 'success');
+            } else {
+                showNotification(data.error, 'error');
+            }
+        } catch (error) {
+            showNotification('Failed to save preset', 'error');
+        }
+    }
+
+    function showLoading(text) {
+        document.getElementById('loadingText').textContent = text;
+        document.getElementById('loadingOverlay').style.display = 'flex';
+    }
+
+    function hideLoading() {
+        document.getElementById('loadingOverlay').style.display = 'none';
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+</script>
+{% endblock %}
